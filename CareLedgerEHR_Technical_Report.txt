@@ -1,0 +1,484 @@
+CARELEDGER EHR - COMPREHENSIVE TECHNICAL REPORT
+================================================
+
+Date: 1 December 2026
+Application: CareLedger EHR
+Scope: Coursework demonstration electronic health record (EHR) system
+
+EXECUTIVE SUMMARY
+
+CareLedger EHR is a lightweight, server-rendered clinical-record demonstration.
+It uses Python and Flask, SQLite, Jinja templates, Bootstrap 5, Flatpickr, and
+FullCalendar. Doctor accounts can register and verify their email, recover passwords,
+maintain a profile, create and search patient records, upload radiology images,
+schedule appointments, and view patient information.
+
+The project is suitable for coursework and local demonstration. It is not certified
+or safe for real clinical use until additional privacy, security, regulatory,
+backup, audit, and clinical-validation requirements are implemented.
+
+
+1. INTRODUCTION TO EHR, IMPORTANCE, USE, AND DEVELOPMENT
+========================================================
+
+An Electronic Health Record (EHR) is a digital collection of a patient's health
+information. It commonly includes demographics, history, medications, allergies,
+immunization records, laboratory results, vital signs, diagnostic images, clinical
+notes, insurance information, and care appointments. EHRs support continuity of
+care by making relevant information available to authorized clinicians throughout
+the patient's care journey.
+
+EHR systems are important because they reduce dependence on isolated paper records,
+duplicate forms, and memory. They improve search, documentation, scheduling,
+communication, and access to longitudinal data. Appropriate structures can help
+clinicians review allergies and medications, identify trends, document decisions,
+and coordinate visits. Digital records can also support quality reporting and
+administrative processes.
+
+EHR use must, however, protect confidentiality and prevent incorrect or unsafe
+decisions. Sensitive data requires authentication, access control, encryption,
+audit logs, retention policies, backups, secure transmission, and clear consent
+rules. Incorrect values or unavailable systems may have clinical consequences,
+so validation and reliability are essential.
+
+A conventional workflow begins with clinician sign-in, continues with patient
+search or registration, record review or update, appointment scheduling, and sign-out.
+CareLedger follows this educational workflow. It does not yet provide coded clinical
+terminology, prescriptions, laboratory interfaces, decision support, inter-hospital
+sharing, or a complete clinical audit trail.
+
+EHR development should combine:
+
+- User-centered design based on real clinical tasks.
+- Strong identity and role-based access control.
+- Secure software and infrastructure.
+- Relational, consistent, and validated data.
+- Standardized formats and interoperability.
+- Auditability, retention, backup, and recovery.
+- Usability and accessibility testing.
+- Legal, ethical, regulatory, and privacy review.
+- Safe deployment and ongoing maintenance.
+
+CareLedger demonstrates the application, data, and interface layers. It represents
+a prototype rather than a complete production system.
+
+
+2. WEBSITE DESIGN AND TECHNICAL ARCHITECTURE
+=============================================
+
+2.1 Architecture
+
+The browser sends HTTP requests or form submissions to Flask. Flask routes validate
+the request, use the session to identify the doctor, access SQLite, and render Jinja
+HTML or JSON. Bootstrap and custom CSS provide layout and responsive behavior.
+
+Request flow:
+
+Browser -> Flask route -> validation/session check -> SQLite data operation
+        -> Jinja template or JSON response -> browser
+
+Technology stack:
+
+- Python 3 and Flask 3.x for routes, sessions, forms, and rendering.
+- SQLite for two local databases.
+- Jinja for server-rendered templates.
+- Bootstrap 5.3.3 for components and responsive layout.
+- FullCalendar 6.1.15 for the appointment calendar.
+- Flatpickr for date-of-birth entry.
+- Werkzeug for password hashing and secure upload filenames.
+- Python smtplib for optional SMTP email.
+- Custom CSS and JavaScript for branding and interactions.
+
+The front-end libraries are loaded by CDN, so Internet access may be needed for
+their complete visual behavior.
+
+2.2 Main repository components
+
+- app.py contains configuration, database setup, authentication, routes, validation,
+  email, appointments, and file handling.
+- templates/ contains thirteen Jinja pages.
+- base.html provides navigation, flash messages, footer, CSS, and JavaScript.
+- static/style.css provides branding and component styles.
+- static/responsive.css provides mobile and tablet layout adjustments.
+- static/app.js provides password visibility, password-strength feedback, and
+  Flatpickr initialization.
+- requirements.txt declares Flask>=3.0,<4.0.
+- README.md and DOCUMENTATION.md describe setup and features.
+- instance/ehr.sqlite3 stores doctor accounts.
+- instance/patients.sqlite3 stores patients and appointments.
+- instance/uploads/ stores radiology images.
+- instance/doctor-photos/ stores profile images.
+
+2.3 Database design
+
+The doctors table in ehr.sqlite3 stores name, email, username, password hash,
+specialty, practice region, qualifications, profile image, verification status,
+verification code and expiry, reset token and expiry, and creation timestamp.
+Email and username comparisons are case-insensitive.
+
+The patients table in patients.sqlite3 stores doctor ownership, personal details,
+sex, contact and address information, blood type, weight, height, medical history,
+medications, allergies, immunization status, laboratory results, radiology filename,
+vital signs, notes, insurance reference, consent, and timestamps.
+
+The appointments table stores doctor ownership, optional patient ownership, title,
+start and end times, notes, and creation time. ON DELETE SET NULL removes the patient
+link if the patient is deleted.
+
+Application queries filter patients and appointments by the signed-in doctor ID.
+This is application-level doctor isolation. A production database would also need
+encrypted storage, stronger authorization, audit logging, and backups.
+
+2.4 Interface design
+
+The design uses calm green, white, mint, lavender, and peach colors. DM Sans supports
+body text and Manrope supports brand and heading text. The visual style includes
+rounded cards, simple form sections, compact tables, initials avatars, green primary
+buttons, and a responsive collapsed navigation menu.
+
+Desktop layouts use multi-column grids. Tablet and phone layouts reduce the
+number of columns and convert form actions into sticky bottom controls. The patient
+table remains horizontally scrollable on small screens. Flash messages communicate
+success and errors.
+
+Public pages present a product overview and a demonstration workspace preview.
+Authenticated pages present Patients, Calendar, Profile, and Sign out.
+
+2.5 Security behavior
+
+Observed security controls include:
+
+- Werkzeug PBKDF2-SHA256 password hashing.
+- Strong-password validation: ten characters, upper/lowercase, digit, and symbol.
+- Six-digit email confirmation valid for ten minutes.
+- Constant-time verification code comparison.
+- Password-reset tokens valid for one hour.
+- HttpOnly and SameSite=Lax session cookies.
+- Protected route decorator.
+- Patient and image ownership checks.
+- Secure filename sanitization and randomized stored filenames.
+- Jinja HTML escaping.
+- Five-megabyte upload limit.
+
+Important gaps include fallback demo secret key use, possible visible demo verification
+codes, no formal role system, no audit trail, no database encryption, no automated
+session timeout, no login throttling, no CSRF implementation visible in the project,
+and no malware scan for uploads.
+
+2.6 Setup
+
+The project can be run locally with:
+
+python -m pip install -r requirements.txt
+python app.py
+
+The application is opened at http://127.0.0.1:5000. Environment values include
+SECRET_KEY, SMTP server settings, MAIL_USERNAME, MAIL_PASSWORD, SHOW_DEV_LINKS,
+MAIL_USE_TLS, MAIL_USE_SSL, and FLASK_DEBUG.
+
+
+3. EHR INFORMATION SYSTEM USER MANUAL
+=====================================
+
+3.1 Safety notice
+
+CareLedger is a demonstration. Synthetic information should be used. Real names,
+clinical histories, radiology files, insurance identifiers, and credentials must not
+be entered.
+
+3.2 Overview snapshot
+
+The opening page displays the CareLedger brand, a large headline reading "A clearer
+picture. More connected care.", introductory text, and Get Started and Explore the
+Workspace buttons. A preview card shows example patient names and visits. The preview
+is illustrative and not database data. Three feature cards explain record
+organization, workflow design, and account privacy.
+
+Use: select Get Started for registration, About for project information, or Sign in
+for an existing account.
+
+Snapshot: [Home page: navigation, large hero heading, account buttons, and preview card.]
+
+3.3 About snapshot
+
+The About page explains the system concept and demonstration limitations. It has
+informational cards and links back to registration or sign-in.
+
+3.4 Registration snapshot
+
+The registration screen contains:
+
+- Full name
+- Email address
+- Specialty
+- Username
+- Optional qualifications
+- Practice region
+- Password
+- Confirm password
+
+The user completes these fields and selects Create Doctor Account. Name, email,
+username, specialty, practice region, and password are required. Invalid email,
+weak password, mismatched confirmation, or duplicate account values produce alerts.
+The password meter changes as password requirements are satisfied.
+
+After creation, a six-digit confirmation code is sent or displayed in development
+mode. The code must be entered within ten minutes.
+
+Snapshot: [Registration form in a white card, with a green sidebar on large screens.]
+
+3.5 Sign-in snapshot
+
+The Sign-in page asks for username or email, practice region, and password.
+Credentials are checked with the password hash. The account must be verified.
+The practice region must match the account or is saved for an older account on
+its first successful sign-in.
+
+The Forgot Password link opens recovery. An account reset link expires after one hour.
+The response remains general if an email is not registered.
+
+Snapshot: [Centered sign-in card with three fields and account links.]
+
+3.6 Doctor profile snapshot
+
+The Profile page shows doctor name, specialty, practice region, qualifications,
+verification state, profile image, and the number of owned patients. Editable fields
+are name, specialty, region, qualifications, and picture.
+
+Use:
+1. Select Profile.
+2. Review the information.
+3. Change the fields or upload PNG, JPG, GIF, or WEBP.
+4. Select Save.
+
+Snapshot: [Profile summary card above account details and edit form.]
+
+3.7 Patient workspace snapshot
+
+The Patient Workspace displays a Patient Workspace heading, Calendar and Add Patient
+buttons, four summary cards, a search field, and a patient table.
+
+Summary cards show:
+
+- My patient count
+- Private record access
+- Doctor specialty
+- Practice region
+
+Search matches first name, last name, email, or phone. If no result exists, the page
+shows "No matching patients." Selecting a patient name opens the patient detail.
+
+Snapshot: [Workspace with summary cards, search box, and patient table.]
+
+3.8 Add or edit patient snapshot
+
+The patient form has four sections.
+
+Section 1 - Patient details:
+first name, last name, date of birth, sex, blood type, email, phone, address,
+town/city, country, weight, and height.
+
+Section 2 - Health history:
+medical history, medications, allergies, immunization status, and laboratory results.
+
+Section 3 - Vitals and imaging:
+blood pressure, pulse, temperature, and radiology image.
+
+Section 4 - Notes and billing:
+clinical notes, insurance provider, policy/billing reference, and consent checkbox.
+
+Required fields are first name, last name, DOB, and sex. The DOB cannot be in the
+future. Weight, height, pulse, and temperature must be numeric. Images must use
+PNG, JPG, GIF, or WEBP and remain within five megabytes.
+
+Use: complete the form and select Create Patient Record or Save Changes.
+
+Snapshot: [Four-numbered form sections followed by Cancel and Save buttons.]
+
+3.9 Patient detail snapshot
+
+The detail page shows the patient name, avatar, sex, calculated age, DOB, blood type,
+Edit button, and Delete button. Separate cards show demographics, insurance, vitals,
+history, medications, allergies, immunizations, laboratory results, clinical notes,
+and any radiology image.
+
+Delete requires browser confirmation. The patient row and its uploaded image are
+removed. Appointments lose their patient link but remain linked to the doctor.
+
+Snapshot: [Patient header above two-column cards for demographics and clinical data.]
+
+3.10 Calendar snapshot
+
+The Calendar page has month, week, and day views and an Add Appointment button.
+The modal asks for appointment name, optional patient, date/time, duration, and notes.
+Duration must be 5-480 minutes.
+
+Saved events appear in the calendar and are limited to the signed-in doctor.
+Selecting an event opens title, time, patient, and notes details.
+
+Snapshot: [Calendar card with view controls and appointment modal.]
+
+3.11 Navigation and error behavior
+
+Anonymous users attempting protected routes are redirected to Sign in.
+Missing or non-owned patients return 404. Oversized uploads produce a five-megabyte
+limit message. Invalid form values produce flash alerts. Signing out clears the session.
+The interface provides empty patient states and dismissible confirmation messages.
+
+
+4. EVALUATION AND QUESTIONNAIRE
+================================
+
+4.1 Evaluation scope
+
+The project has complete core workflows: account creation, verification, login,
+password reset, profile editing, patient CRUD, image upload, search, and appointment
+creation. No stored questionnaire responses or usability-test dataset was found,
+so a real SUS score cannot be reported. The following provides a valid questionnaire
+template, calculation method, illustrative example, and technical evaluation.
+
+4.2 Questionnaire snapshot
+
+Scale: 1 = Strongly disagree; 2 = Disagree; 3 = Neutral;
+4 = Agree; 5 = Strongly agree.
+
+Participant: ______  Date: ______  System: CareLedger EHR
+
+1. [1] [2] [3] [4] [5] I would like to use this system frequently.
+2. [1] [2] [3] [4] [5] I found the system unnecessarily complex.
+3. [1] [2] [3] [4] [5] I thought the system was easy to use.
+4. [1] [2] [3] [4] [5] I would need technical support to use this system.
+5. [1] [2] [3] [4] [5] The functions were well integrated.
+6. [1] [2] [3] [4] [5] I found too much inconsistency.
+7. [1] [2] [3] [4] [5] Most people could learn this quickly.
+8. [1] [2] [3] [4] [5] The system was cumbersome.
+9. [1] [2] [3] [4] [5] I felt confident using the system.
+10. [1] [2] [3] [4] [5] I needed to learn many things before starting.
+
+Recommended study: 10-20 representative participants, common task scripts, anonymous
+responses, and one consistent build. Report participant count, mean, median, range,
+and standard deviation.
+
+4.3 SUS calculation
+
+For odd-numbered items, adjusted score = response - 1.
+For even-numbered items, adjusted score = 5 - response.
+Add all ten adjusted scores and multiply by 2.5.
+The result ranges from 0 to 100. SUS is a comparative usability score, not a
+percentage.
+
+Worked example (illustrative only):
+
+Responses:
+[4, 2, 5, 2, 4, 1, 5, 2, 4, 2]
+
+Odd items:
+4-1=3, 5-1=4, 4-1=3, 5-1=4, 4-1=3
+Subtotal = 17
+
+Even items:
+5-2=3, 5-2=3, 5-1=4, 5-2=3, 5-2=3
+Subtotal = 16
+
+Adjusted total = 33
+SUS = 33 x 2.5 = 82.5
+
+An SUS score of 68 is a commonly used benchmark, but 82.5 above is only a
+calculation example. It is not evidence of actual user evaluation.
+
+4.4 Functional evaluation
+
+Pass areas:
+- Doctor account registration and verification.
+- Username and email sign-in.
+- Practice-region validation.
+- Password reset.
+- Profile editing.
+- Doctor-scoped patient CRUD.
+- Patient search.
+- Radiology image upload.
+- Patient detail and age calculation.
+- Calendar month/week/day views.
+- Appointment creation and ownership filtering.
+- Responsive Bootstrap interface.
+
+Risk areas:
+- No appointment edit or delete workflow.
+- No conflict or overlap detection.
+- No timezone, recurrence, or holiday support.
+- No vitals range or clinical warning logic.
+- No audit history.
+- No formal role hierarchy.
+- No automated test suite.
+- No backup or restore interface.
+- No production monitoring.
+- Limited standardized clinical terminology.
+- Patient table may require card reflow on small devices.
+
+4.5 Security and privacy evaluation
+
+Positive aspects include password hashes, ownership checks, expiring verification,
+expiring reset links, upload limits, randomized filenames, HttpOnly cookies,
+SameSite protection, and template escaping.
+
+Production requirements are absent or incomplete: HTTPS configuration, database
+encryption, formal authorization, immutable auditing, session timeout, rate limiting,
+malware checking, secure secret management, consent audit, retention, incident
+response, backups, and regulatory compliance. The SQLite database is not a secure
+substitute for a reviewed clinical storage platform.
+
+4.6 Usability and accessibility evaluation
+
+Positive aspects are clear section headings, labels, consistent navigation,
+responsive layouts, alerts, password controls, and delete confirmation.
+
+Improvements should include:
+
+- Full keyboard testing for forms, calendar, and modals.
+- Contrast testing for muted text and small labels.
+- Skip navigation and stronger screen-reader labels.
+- Clear inline validation summaries.
+- Mobile card reflow instead of wide patient-table scrolling.
+- Appointment edit/delete actions.
+- Offline fallback for CDN libraries.
+- Standardized clinical terminology.
+- Automated accessibility tests.
+
+4.7 Existing project data
+
+Database inspection found eight doctor rows and two patient rows. Six doctor accounts
+were verified and two were unverified. One patient belonged to a surgery account and
+one to a children's-health account. One radiology image and one linked appointment
+were present.
+
+These records are demonstration data, not clinical evidence or usability results.
+
+4.8 Priority recommendations
+
+1. Mandate secure deployment settings and prohibit real clinical data in the demo.
+2. Enable HTTPS and database encryption.
+3. Add audit logging and formal roles.
+4. Add login throttling, CSRF protection, session timeout, and upload scanning.
+5. Implement appointment editing, deletion, conflict detection, and timezone support.
+6. Add clinical range validation and standard vocabularies.
+7. Implement backups, restore tests, monitoring, and incident response.
+8. Add unit, route, authorization, migration, accessibility, and browser tests.
+9. Conduct SUS and task-based usability studies with real representative users.
+10. Separate app.py into maintainable configuration, authentication, data, and route modules.
+
+
+CONCLUSION
+==========
+
+CareLedger EHR provides a coherent local EHR demonstration from registration through
+patient management and appointments. Its strengths are complete vertical workflows,
+clear visual structure, doctor record isolation, and responsive presentation.
+
+Before real clinical use, the project requires a comprehensive security and privacy
+assessment, regulatory review, audit trails, formal access controls, encrypted
+production storage, safe backups, clinical validation, accessibility, testing,
+integration, and operational monitoring.
+
+No real SUS data is included. The questionnaire and worked 82.5 example show how
+evaluation should be conducted, but actual participants must complete the ten items
+before a valid CareLedger SUS score can be reported.

@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.venv/
+instance/
+.env
+
+.venv/
+venv/
+__pycache__/
+*.pyc
+instance/
+*.sqlite3
+*.db
+.env
+.env.*
+!.env.example
+.DS_Store

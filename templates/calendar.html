@@ -1,0 +1,29 @@
+{% extends 'base.html' %}{% block title %}Appointments · CareLedger{% endblock %}
+{% block extra_head %}<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css" rel="stylesheet">{% endblock %}
+{% block content %}<section class="workspace container"><div class="workspace-head"><div><div class="eyebrow">YOUR PRACTICE</div><h1>Appointments</h1><p class="muted">A calendar of visits scheduled in your practice.</p></div><button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newAppointment">＋ Add appointment</button></div><div class="calendar-card"><div id="calendar" data-events-url="{{ url_for('appointment_feed') }}"></div></div><div class="privacy-note">⛨ &nbsp; Only appointments assigned to your doctor account are shown.</div></section>
+<div class="modal fade" id="newAppointment" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><form method="post" action="{{ url_for('new_appointment') }}"><div class="modal-header"><div><div class="eyebrow">SCHEDULE A VISIT</div><h2 class="modal-title fs-5 mt-1">New appointment</h2></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><div class="modal-body"><label class="form-label">Appointment name / reason</label><input class="form-control" name="title" placeholder="e.g. Annual check-up" required><label class="form-label mt-3">Patient</label><select class="form-select" name="patient_id"><option value="">No patient linked</option>{% for p in patients %}<option value="{{ p.id }}">{{ p.last_name }}, {{ p.first_name }}</option>{% endfor %}</select><div class="row g-3 mt-1"><div class="col-8"><label class="form-label">Date and time</label><input class="form-control" type="datetime-local" name="starts_at" id="appointment-start" required></div><div class="col-4"><label class="form-label">Minutes</label><input class="form-control" type="number" name="duration" value="30" min="5" max="480" required></div></div><label class="form-label mt-3">Notes</label><textarea class="form-control" name="notes" rows="2" placeholder="Optional details"></textarea></div><div class="modal-footer"><button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button><button class="btn btn-primary">Save appointment</button></div></form></div></div></div>
+<div class="modal fade" id="appointmentDetails" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><div><div class="eyebrow">APPOINTMENT</div><h2 class="modal-title fs-5 mt-1" id="event-title"></h2></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><div class="modal-body"><p><b>When:</b> <span id="event-when"></span></p><p><b>Patient:</b> <span id="event-patient"></span></p><p class="preserve" id="event-notes"></p></div><div class="modal-footer"><button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button></div></div></div></div>{% endblock %}
+{% block extra_scripts %}<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script><script>
+document.addEventListener('DOMContentLoaded', () => {
+  const node = document.getElementById('calendar');
+  const calendar = new FullCalendar.Calendar(node, {
+    initialView: 'dayGridMonth', height: 'auto', nowIndicator: true,
+    headerToolbar: {left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek,timeGridDay'},
+    events: node.dataset.eventsUrl,
+    eventClick(info) {
+      const event = info.event;
+      document.getElementById('event-title').textContent = event.title;
+      document.getElementById('event-when').textContent = event.start.toLocaleString([], {dateStyle:'medium',timeStyle:'short'});
+      document.getElementById('event-patient').textContent = event.extendedProps.patient;
+      document.getElementById('event-notes').textContent = event.extendedProps.notes;
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('appointmentDetails')).show();
+    }
+  });
+  calendar.render();
+  const start = document.getElementById('appointment-start');
+  if (start) {
+    const now = new Date(); now.setMinutes(Math.ceil(now.getMinutes()/15)*15, 0, 0);
+    start.value = new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,16);
+  }
+});
+</script>{% endblock %}

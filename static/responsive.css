@@ -1,0 +1,124 @@
+/* Layout refinements for wide monitors, tablets, and phones. */
+img,svg,video{max-width:100%}
+@media (min-width:1400px){
+  .container{max-width:1240px}
+  .hero{padding-top:88px;padding-bottom:88px}
+  .preview{max-width:570px}
+}
+@media (max-width:1199.98px){
+  .hero{padding-top:62px;padding-bottom:62px}
+  .hero h1{font-size:clamp(42px,5vw,58px)}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .auth{max-width:820px}
+  .detail-grid{gap:10px}
+}
+@media (max-width:991.98px){
+  .site-nav .navbar-collapse{padding:12px 0 4px}
+  .site-nav .navbar-nav{align-items:stretch!important;gap:3px!important}
+  .site-nav .nav-link{padding:9px 10px!important}
+  .site-nav .doctor-chip{width:max-content;margin:5px 0}
+  .site-nav .navbar-nav form{padding:4px 8px}
+  .hero{padding:54px 0}
+  .hero .row{--bs-gutter-y:2rem}
+  .preview{margin:0 auto;max-width:620px}
+  .features{padding:48px 0}
+  .auth{max-width:720px;margin-top:36px}
+  .auth-card{padding:32px}
+  .auth-aside{padding:32px}
+  .workspace{padding-top:30px}
+}
+@media (max-width:767.98px){
+  .container{--bs-gutter-x:1.5rem}
+  .hero{padding:42px 0}
+  .hero h1{font-size:clamp(38px,9vw,49px);letter-spacing:-2px;margin:17px 0}
+  .lead-copy{font-size:15px;line-height:1.65}
+  .hero .btn-lg{font-size:13px;padding:11px 13px}
+  .trust{margin-top:22px}
+  .preview-inner{padding:17px}
+  .features{padding:38px 0}
+  .features .row{row-gap:26px!important}
+  .features p{max-width:none}
+  .bottom-cta{padding:35px 0}
+  .bottom-cta h2{font-size:20px;line-height:1.35}
+  .page-hero{padding:42px 0 28px}
+  .page-hero h1{font-size:clamp(34px,8vw,43px);letter-spacing:-1.7px}
+  .page-hero p{font-size:14px}
+  .about-grid{padding-bottom:42px;gap:12px}
+  .about-grid article{padding:19px}
+  .auth{display:block;margin:22px 12px 38px;padding:0}
+  .auth-card{padding:26px 21px}
+  .auth-aside{display:none}
+  .auth.single{margin-left:auto;margin-right:auto}
+  .workspace{padding-top:24px;padding-bottom:44px}
+  .workspace-head,.detail-head{align-items:flex-start;flex-direction:column;gap:12px;margin:8px 0 18px}
+  .workspace-head h1{font-size:25px}
+  .workspace-head>.btn,.workspace-head>div>.btn{align-self:flex-start}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .stats>div{padding:11px}
+  .stats b{font-size:12px;overflow-wrap:anywhere}
+  .list-head{align-items:stretch;flex-direction:column;padding:16px}
+  .search{width:100%}
+  .search input{flex:1;min-width:0}
+  .patient-table{min-width:650px}
+  .patient-table th,.patient-table td{padding:10px 12px}
+  .record-form{padding:0 14px}
+  .form-section{padding:19px 0}
+  .form-actions{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);margin:0 -14px;padding:12px 14px;z-index:3}
+  .form-actions .btn{flex:1}
+  .detail-head .d-flex{width:100%}
+  .detail-head .d-flex .btn,.detail-head .d-flex form{flex:1}
+  .detail-head .d-flex form .btn{width:100%}
+  .detail-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+  .detail-card.wide{grid-column:auto}
+  .detail-card{padding:16px}
+  .detail-pairs{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .detail-pairs p{overflow-wrap:anywhere}
+  .calendar-card{padding:8px}
+  .fc .fc-toolbar{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  .fc .fc-toolbar-chunk:nth-child(2){grid-column:1/-1;grid-row:1;text-align:center}
+  .fc .fc-toolbar-chunk:nth-child(1){grid-column:1/-1;grid-row:2;text-align:center}
+  .fc .fc-toolbar-chunk:nth-child(3){grid-column:1/-1;grid-row:3;text-align:center}
+  .fc .fc-toolbar-title{font-size:17px}
+  .fc .fc-button{padding:5px 8px;font-size:11px}
+  .fc .fc-daygrid-day-number,.fc .fc-col-header-cell-c a{font-size:10px}
+  .fc .fc-event{font-size:9px;white-space:normal}
+  .fc .fc-timegrid-slot-label{font-size:9px}
+  .modal-dialog{margin:12px}
+  .modal-content{max-height:calc(100dvh - 24px);overflow-y:auto}
+  .modal-body{padding:16px}
+  .site-footer .container{font-size:10px}
+}
+@media (max-width:575.98px){
+  .navbar{padding:10px 0}
+  .navbar-brand{font-size:19px}
+  .brand-mark{width:27px;height:27px}
+  .hero .d-flex.gap-3{align-items:stretch;flex-direction:column}
+  .hero .d-flex.gap-3 .btn{width:100%}
+  .preview-bar{font-size:8px;padding:12px}
+  .preview-inner{padding:14px}
+  .preview-patient{padding:10px 0}
+  .auth-card h1{font-size:25px}
+  .stats{grid-template-columns:1fr 1fr}
+  .patient-heading{align-items:flex-start;gap:10px}
+  .patient-heading h1{font-size:22px;overflow-wrap:anywhere}
+  .patient-heading .avatar{width:46px;height:46px}
+  .detail-pairs{grid-template-columns:1fr 1fr}
+  .form-section .row{--bs-gutter-x:1rem}
+  .form-label{font-size:11px}
+  .record-form .form-control,.record-form .form-select{font-size:13px}
+  .fc .fc-daygrid-day-frame{min-height:54px}
+  .fc .fc-daygrid-day-number{padding:3px}
+  .fc .fc-daygrid-event{margin-top:2px}
+  .fc .fc-daygrid-event-dot{display:none}
+  .fc .fc-daygrid-event .fc-event-title{white-space:normal;line-height:1.1}
+  .fc .fc-view-harness{min-height:410px}
+  .fc .fc-scrollgrid-section-liquid>td{height:auto}
+}
+@media (max-width:380px){
+  .container{--bs-gutter-x:1.1rem}
+  .hero h1{font-size:36px}
+  .stats{grid-template-columns:1fr}
+  .detail-pairs{grid-template-columns:1fr}
+  .fc .fc-button{padding:4px 6px;font-size:10px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
