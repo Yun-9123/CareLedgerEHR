@@ -14,4 +14,6 @@ instance/
 .env
 .env.*
 !.env.example
+secret.key
+*.secret.key
 .DS_Store

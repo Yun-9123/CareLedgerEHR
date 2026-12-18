@@ -16,7 +16,29 @@ Open `http://127.0.0.1:5000`. The databases and uploaded images are created in `
 
 Doctor registration uses a six-digit email confirmation code that expires in 10 minutes. Without SMTP configuration, the local demo displays the code on screen. Configure `MAIL_SERVER`, `MAIL_PORT`, `MAIL_FROM`, and optionally `MAIL_USERNAME` / `MAIL_PASSWORD`. `MAIL_USE_TLS` defaults to `1`; set `MAIL_USE_SSL=1` for SSL SMTP. Set `SHOW_DEV_LINKS=0` to hide local demo codes and reset links when email delivery is configured.
 
-Set a persistent `SECRET_KEY` for any deployment. Passwords are hashed with PBKDF2 for compatibility with Python builds that do not include `hashlib.scrypt`.
+## Secret key setup
+
+Install dependencies, then make a private local copy of the example environment file:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+On Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+python generate_secret_key.py
+```
+
+On macOS or Linux:
+
+```bash
+cp .env.example .env
+python generate_secret_key.py
+```
+
+The generator writes a key using `secrets.token_hex(32)` to `.env` and restricts access to the file where supported. `.env` is ignored by Git; do not commit or share it. Each group member should create their own `.env` with their own key. The Flask app loads `SECRET_KEY` from `.env` using `python-dotenv`; deployment environments can also provide `SECRET_KEY` directly. Passwords are hashed with PBKDF2 for compatibility with Python builds that do not include `hashlib.scrypt`.
 
 ## Features
 

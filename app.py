@@ -10,6 +10,7 @@ from email.message import EmailMessage
 from functools import wraps
 from pathlib import Path
 
+from dotenv import load_dotenv
 from flask import (Flask, abort, flash, g, jsonify, redirect, render_template, request,
                    send_from_directory, session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -22,13 +23,30 @@ PROFILE_UPLOADS = DATA / "doctor-photos"
 DB_FILE = DATA / "ehr.sqlite3"
 PATIENT_DB_FILE = DATA / "patients.sqlite3"
 ALLOWED_IMAGES = {"png", "jpg", "jpeg", "gif", "webp"}
+load_dotenv(ROOT / ".env")
 DATA.mkdir(exist_ok=True)
 UPLOADS.mkdir(exist_ok=True)
 PROFILE_UPLOADS.mkdir(exist_ok=True)
 
 app = Flask(__name__)
+
+
+def load_secret_key():
+    secret_key = os.environ.get("SECRET_KEY")
+    if (
+        secret_key is None
+        or not secret_key.strip()
+        or secret_key.strip() == "local-demo-change-this-key"
+    ):
+        raise RuntimeError(
+            "Invalid SECRET_KEY configuration: set a non-empty, secure value in the "
+            "local .env file or deployment environment."
+        )
+    return secret_key
+
+
 app.config.update(
-    SECRET_KEY=os.environ.get("SECRET_KEY", "local-demo-change-this-key"),
+    SECRET_KEY=load_secret_key(),
     MAX_CONTENT_LENGTH=5 * 1024 * 1024,
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
