@@ -1,8 +1,10 @@
 """CareLedger EHR: a lightweight Flask and SQLite coursework demo."""
+import logging
 import os
 import re
 import secrets
 import smtplib
+import ssl
 import sqlite3
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
@@ -31,6 +33,26 @@ PROFILE_UPLOADS.mkdir(exist_ok=True)
 app = Flask(__name__)
 
 
+class ResetTokenLogFilter(logging.Filter):
+    token_path = re.compile(r"(/reset/)[A-Za-z0-9_-]+")
+
+    def filter(self, record):
+        def redact(value):
+            return self.token_path.sub(r"\1[redacted]", value) if isinstance(value, str) else value
+
+        record.msg = redact(record.msg)
+        if isinstance(record.args, tuple):
+            record.args = tuple(redact(value) for value in record.args)
+        elif isinstance(record.args, dict):
+            record.args = {key: redact(value) for key, value in record.args.items()}
+        return True
+
+
+reset_token_log_filter = ResetTokenLogFilter()
+app.logger.addFilter(reset_token_log_filter)
+logging.getLogger("werkzeug").addFilter(reset_token_log_filter)
+
+
 def load_secret_key():
     secret_key = os.environ.get("SECRET_KEY")
     if (
@@ -47,6 +69,7 @@ def load_secret_key():
 
 app.config.update(
     SECRET_KEY=load_secret_key(),
+    PUBLIC_BASE_URL=(os.environ.get("APP_BASE_URL") or "http://127.0.0.1:5000").rstrip("/"),
     MAX_CONTENT_LENGTH=5 * 1024 * 1024,
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
@@ -211,32 +234,54 @@ def strong_password(value):
                 re.search(r"[^A-Za-z0-9]", value))
 
 
-def send_email(recipient, subject, body):
-    host, sender = os.environ.get("MAIL_SERVER"), os.environ.get("MAIL_FROM")
-    if not host or not sender:
+def send_email(recipient, subject, body, *, gmail_only=False, sensitive=False):
+    host = os.environ.get("MAIL_SERVER", "smtp.gmail.com")
+    sender = os.environ.get("MAIL_FROM")
+    if gmail_only and host.casefold() != "smtp.gmail.com":
+        app.logger.error("Password-reset email delivery requires Gmail SMTP.")
         return False
-    message = EmailMessage()
-    message["Subject"], message["From"], message["To"] = subject, sender, recipient
-    message.set_content(body)
+    if not sender:
+        if sensitive:
+            app.logger.error("Sensitive email delivery is not configured.")
+        return False
     try:
+        message = EmailMessage()
+        message["Subject"], message["From"], message["To"] = subject, sender, recipient
+        message.set_content(body)
         port = int(os.environ.get("MAIL_PORT", "587"))
-        if os.environ.get("MAIL_USE_SSL", "0") == "1":
-            with smtplib.SMTP_SSL(host, port, timeout=15) as smtp:
-                if os.environ.get("MAIL_USERNAME"):
-                    smtp.login(os.environ["MAIL_USERNAME"], os.environ.get("MAIL_PASSWORD", ""))
+        use_ssl = os.environ.get("MAIL_USE_SSL", "0") == "1"
+        use_tls = os.environ.get("MAIL_USE_TLS", "1") == "1"
+        username = os.environ.get("MAIL_USERNAME")
+        password = os.environ.get("MAIL_PASSWORD")
+        is_gmail = host.casefold() == "smtp.gmail.com"
+        if is_gmail and (port != 587 or use_ssl or not use_tls):
+            app.logger.error("Gmail SMTP requires port 587 with STARTTLS enabled and SSL disabled.")
+            return False
+        if is_gmail and (not username or not password):
+            app.logger.error("Gmail SMTP requires MAIL_USERNAME and a Google App Password in MAIL_PASSWORD.")
+            return False
+        if use_ssl:
+            with smtplib.SMTP_SSL(
+                host, port, timeout=15, context=ssl.create_default_context()
+            ) as smtp:
+                if username:
+                    smtp.login(username, password or "")
                 smtp.send_message(message)
         else:
             with smtplib.SMTP(host, port, timeout=15) as smtp:
                 smtp.ehlo()
-                if os.environ.get("MAIL_USE_TLS", "1") == "1":
-                    smtp.starttls()
+                if use_tls:
+                    smtp.starttls(context=ssl.create_default_context())
                     smtp.ehlo()
-                if os.environ.get("MAIL_USERNAME"):
-                    smtp.login(os.environ["MAIL_USERNAME"], os.environ.get("MAIL_PASSWORD", ""))
+                if username:
+                    smtp.login(username, password or "")
                 smtp.send_message(message)
         return True
-    except (OSError, smtplib.SMTPException) as exc:
-        app.logger.error("Email delivery failed: %s", exc)
+    except (OSError, smtplib.SMTPException, ValueError) as exc:
+        if sensitive:
+            app.logger.error("Sensitive email delivery failed.")
+        else:
+            app.logger.error("Email delivery failed: %s", exc)
         return False
 
 
@@ -244,15 +289,40 @@ def fresh_code():
     return f"{secrets.randbelow(1_000_000):06d}"
 
 
+def invalidate_verification_code(doctor_id, code):
+    with database() as db:
+        db.execute(
+            """UPDATE doctors SET verification_code=NULL,verification_expires=NULL
+               WHERE id=? AND verification_code=? AND verified=0""",
+            (doctor_id, code),
+        )
+
+
 def issue_code(email):
     code = fresh_code()
     expires = (datetime.utcnow() + timedelta(minutes=10)).isoformat()
     with database() as db:
-        db.execute("UPDATE doctors SET verification_code=?,verification_expires=? WHERE email=? COLLATE NOCASE AND verified=0",
-                   (code, expires, email))
-    sent = send_email(email, "Your CareLedger confirmation code",
-                      f"Your CareLedger email confirmation code is: {code}\n\nEnter it in the app within 10 minutes. If you did not create this account, ignore this email.")
-    return code, sent
+        doctor = db.execute(
+            "SELECT id,email FROM doctors WHERE email=? COLLATE NOCASE AND verified=0",
+            (email,),
+        ).fetchone()
+        if not doctor:
+            return False
+        updated = db.execute(
+            "UPDATE doctors SET verification_code=?,verification_expires=? WHERE id=? AND verified=0",
+            (code, expires, doctor["id"]),
+        )
+        if updated.rowcount != 1:
+            return False
+    sent = send_email(
+        doctor["email"],
+        "Your CareLedger confirmation code",
+        f"Your CareLedger email confirmation code is: {code}\n\nEnter it in the app within 10 minutes. If you did not create this account, ignore this email.",
+        sensitive=True,
+    )
+    if not sent:
+        invalidate_verification_code(doctor["id"], code)
+    return sent
 
 
 def find_owned_patient(patient_id):
@@ -282,6 +352,7 @@ def about():
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
+    session.pop("demo_verification", None)
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip().lower()
@@ -308,27 +379,33 @@ def register():
             expires = (datetime.utcnow() + timedelta(minutes=10)).isoformat()
             try:
                 with database() as db:
-                    db.execute("""INSERT INTO doctors(name,email,username,password_hash,specialty,practice_region,qualifications,
+                    inserted = db.execute("""INSERT INTO doctors(name,email,username,password_hash,specialty,practice_region,qualifications,
                                 verification_code,verification_expires) VALUES(?,?,?,?,?,?,?,?,?)""",
                                (name, email, username,
                                 generate_password_hash(password, method="pbkdf2:sha256"),
                                 specialty, practice_region, qualifications, code, expires))
-                sent = send_email(email, "Your CareLedger confirmation code",
-                                  f"Your CareLedger email confirmation code is: {code}\n\nEnter it in the app within 10 minutes. If you did not create this account, ignore this email.")
-                flash("Account created. Enter the six-digit email confirmation code.", "success")
-                if not sent and os.environ.get("SHOW_DEV_LINKS", "1") == "1":
-                    session["demo_verification"] = {"email": email, "code": code}
+                    doctor_id = inserted.lastrowid
+                sent = send_email(
+                    email,
+                    "Your CareLedger confirmation code",
+                    f"Your CareLedger email confirmation code is: {code}\n\nEnter it in the app within 10 minutes. If you did not create this account, ignore this email.",
+                    sensitive=True,
+                )
+                if sent:
+                    flash("Account created. A confirmation code was sent to your email address.", "success")
                 else:
-                    session.pop("demo_verification", None)
+                    invalidate_verification_code(doctor_id, code)
+                    flash("Account created, but the confirmation email could not be sent. Please try again later.", "error")
                 return redirect(url_for("verify_email", email=email))
             except sqlite3.IntegrityError:
                 with database() as db:
                     existing = db.execute("SELECT email,verified FROM doctors WHERE email=? COLLATE NOCASE", (email,)).fetchone()
                 if existing and not existing["verified"]:
-                    code, sent = issue_code(existing["email"])
-                    if not sent and os.environ.get("SHOW_DEV_LINKS", "1") == "1":
-                        session["demo_verification"] = {"email": existing["email"], "code": code}
-                    flash("This account is already registered and still needs email confirmation.", "info")
+                    sent = issue_code(existing["email"])
+                    if sent:
+                        flash("A new confirmation code was sent to the registered email address.", "info")
+                    else:
+                        flash("We could not send a confirmation email. Please try again later.", "error")
                     return redirect(url_for("verify_email", email=existing["email"]))
                 flash("That email or username is already registered.", "error")
     return render_template("register.html")
@@ -337,10 +414,10 @@ def register():
 @app.route("/verify-email", methods=["GET", "POST"])
 def verify_email():
     email = request.values.get("email", "").strip().lower()
-    demo_state = session.get("demo_verification", {})
-    demo_code = demo_state.get("code") if demo_state.get("email", "").casefold() == email.casefold() else None
+    session.pop("demo_verification", None)
     if request.method == "POST":
         action = request.form.get("action", "verify")
+        resend = None
         with database() as db:
             doctor = db.execute("SELECT * FROM doctors WHERE email=? COLLATE NOCASE", (email,)).fetchone()
             if not doctor:
@@ -353,14 +430,7 @@ def verify_email():
                 expiry = (datetime.utcnow() + timedelta(minutes=10)).isoformat()
                 db.execute("UPDATE doctors SET verification_code=?,verification_expires=? WHERE id=?",
                            (code, expiry, doctor["id"]))
-                sent = send_email(email, "Your CareLedger confirmation code",
-                                  f"Your CareLedger email confirmation code is: {code}\n\nEnter it in the app within 10 minutes.")
-                flash("A fresh confirmation code is ready.", "success")
-                if not sent and os.environ.get("SHOW_DEV_LINKS", "1") == "1":
-                    session["demo_verification"] = {"email": email, "code": code}
-                    demo_code = code
-                else:
-                    session.pop("demo_verification", None)
+                resend = (doctor["id"], doctor["email"], code)
             else:
                 code = request.form.get("code", "").strip()
                 expiry = doctor["verification_expires"]
@@ -371,11 +441,23 @@ def verify_email():
                 if code and secrets.compare_digest(code, doctor["verification_code"] or "") and valid_time:
                     db.execute("UPDATE doctors SET verified=1,verification_code=NULL,verification_expires=NULL WHERE id=?",
                                (doctor["id"],))
-                    session.pop("demo_verification", None)
                     flash("Email confirmed. You can now sign in.", "success")
                     return redirect(url_for("login"))
                 flash("That code is incorrect or expired. Request a new one and try again.", "error")
-    return render_template("verify_email.html", email=email, demo_code=demo_code)
+        if resend:
+            doctor_id, registered_email, code = resend
+            sent = send_email(
+                registered_email,
+                "Your CareLedger confirmation code",
+                f"Your CareLedger email confirmation code is: {code}\n\nEnter it in the app within 10 minutes.",
+                sensitive=True,
+            )
+            if not sent:
+                invalidate_verification_code(doctor_id, code)
+                flash("We could not send a confirmation email. Please try again later.", "error")
+            else:
+                flash("A fresh confirmation code was sent to your email address.", "success")
+    return render_template("verify_email.html", email=email)
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -408,25 +490,43 @@ def login():
 
 @app.route("/forgot-password", methods=["GET", "POST"])
 def forgot_password():
-    reset_url = None
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
+        reset_request = None
         with database() as db:
-            doctor = db.execute("SELECT id FROM doctors WHERE email=? COLLATE NOCASE", (email,)).fetchone()
+            doctor = db.execute("SELECT id,email FROM doctors WHERE email=? COLLATE NOCASE", (email,)).fetchone()
             if doctor:
                 token = secrets.token_urlsafe(32)
                 expiry = (datetime.utcnow() + timedelta(hours=1)).isoformat()
                 db.execute("UPDATE doctors SET reset_token=?,reset_expires=? WHERE id=?",
                            (token, expiry, doctor["id"]))
-                reset_url = url_for("reset_password", token=token, _external=True)
-        if reset_url:
-            sent = send_email(email, "Reset your CareLedger password", f"Reset your password using this link:\n\n{reset_url}\n\nThe link expires in one hour.")
+                reset_request = (doctor["id"], doctor["email"], token)
+        if reset_request:
+            doctor_id, registered_email, token = reset_request
+            reset_url = (
+                f"{app.config['PUBLIC_BASE_URL']}"
+                f"{url_for('reset_password', token=token)}"
+            )
+            sent = send_email(
+                registered_email,
+                "Reset your CareLedger password",
+                f"Reset your password using this link:\n\n{reset_url}\n\nThe link expires in one hour.",
+                gmail_only=True,
+                sensitive=True,
+            )
             if not sent:
-                app.logger.info("Development password reset link: %s", reset_url)
-        flash("If that address has an account, a reset link is ready.", "success")
-    if os.environ.get("SHOW_DEV_LINKS", "1") != "1":
-        reset_url = None
-    return render_template("forgot.html", reset_url=reset_url)
+                with database() as db:
+                    db.execute(
+                        """UPDATE doctors SET reset_token=NULL,reset_expires=NULL
+                           WHERE id=? AND reset_token=?""",
+                        (doctor_id, token),
+                    )
+        flash(
+            "If an account exists for the provided email address, password-reset instructions "
+            "will be sent to the registered email inbox.",
+            "success",
+        )
+    return render_template("forgot.html")
 
 
 @app.route("/reset/<token>", methods=["GET", "POST"])
