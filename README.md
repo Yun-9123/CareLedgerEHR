@@ -38,7 +38,7 @@ cp .env.example .env
 python generate_secret_key.py
 ```
 
-The generator writes a key using `secrets.token_hex(32)` to `.env` and restricts access to the file where supported. `.env` is ignored by Git; do not commit or share it. Each group member should create their own `.env` with their own key. The Flask app loads `SECRET_KEY` from `.env` using `python-dotenv`; deployment environments can also provide `SECRET_KEY` directly. Passwords are hashed with PBKDF2 for compatibility with Python builds that do not include `hashlib.scrypt`.
+The generator writes a key using `secrets.token_hex(32)` to `.env` and restricts access to the file where supported. `.env` is ignored by Git; do not commit or share it. Operates should create their own `.env` with their own key. The Flask app loads `SECRET_KEY` from `.env` using `python-dotenv`; deployment environments can also provide `SECRET_KEY` directly. Passwords are hashed with PBKDF2 for compatibility with Python builds that do not include `hashlib.scrypt`.
 
 ## Features
 
